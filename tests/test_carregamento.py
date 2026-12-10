@@ -103,3 +103,44 @@ def test_carregar_ignora_arquivo_vazio(pasta_dados):
 def test_pasta_sem_arquivos_da_erro_claro(tmp_path):
     with pytest.raises(FileNotFoundError, match="Streaming_History_Audio"):
         carregar_historico(tmp_path)
+
+
+# --- Arquivos enviados pelo app ---------------------------------------------
+
+import io  # noqa: E402
+
+from src.carregamento import carregar_arquivos_enviados  # noqa: E402
+
+
+def enviado(nome: str, registros: list[dict]) -> io.BytesIO:
+    """Imita o objeto que o st.file_uploader devolve (bytes com atributo `name`)."""
+    arquivo = io.BytesIO(json.dumps(registros).encode("utf-8"))
+    arquivo.name = nome
+    return arquivo
+
+
+def test_enviados_viram_historico_sem_campos_sensiveis():
+    df = carregar_arquivos_enviados([
+        enviado("Streaming_History_Audio_2024_1.json", [registro("2024-01-15T03:00:00Z", 60_000, "B")]),
+        enviado("Streaming_History_Audio_2023_0.json", [
+            registro("2023-12-31T23:30:00Z", 200_000, "A"),
+            registro("2023-06-01T12:00:00Z", 10_000, "Curta"),
+        ]),
+    ])
+    assert list(df["master_metadata_track_name"]) == ["A", "B"]
+    assert str(df["ts"].dt.tz) == "America/Sao_Paulo"
+    for campo in CAMPOS_SENSIVEIS:
+        assert campo not in df.columns
+
+
+def test_enviados_ignora_arquivos_que_nao_sao_de_audio():
+    df = carregar_arquivos_enviados([
+        enviado("Streaming_History_Audio_2024_1.json", [registro("2024-01-15T03:00:00Z", 60_000, "B")]),
+        enviado("Streaming_History_Video_2024.json", [registro("2024-02-01T00:00:00Z", 999_999, "V")]),
+    ])
+    assert list(df["master_metadata_track_name"]) == ["B"]
+
+
+def test_enviados_sem_audio_da_erro_claro():
+    with pytest.raises(FileNotFoundError, match="Streaming_History_Audio"):
+        carregar_arquivos_enviados([enviado("outro.json", [])])
