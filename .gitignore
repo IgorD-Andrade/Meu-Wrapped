@@ -1,0 +1,17 @@
+# Dados reais do Spotify: nunca versionar
+data/
+!data/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Sistema
+.DS_Store
